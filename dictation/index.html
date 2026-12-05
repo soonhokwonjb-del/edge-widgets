@@ -161,17 +161,20 @@ hr{border:0;border-top:2px solid var(--line);margin:28px 0}
 
   <hr>
   <h2>Check my work</h2>
+  <p id="checklock" class="tip"></p>
+  <div id="checkwrap">
   <p id="keybox" class="tip"></p>
   <p class="sub">Paste the transcript below and press Check. Only what you have typed so far is marked.</p>
   <textarea id="answer" rows="5" placeholder="Paste the transcript here" style="margin-top:12px"></textarea>
   <div class="row"><button id="check" style="background:var(--red);color:#fff">Check</button><button id="copy">Copy all my sentences</button><span id="msg" class="hint" role="status"></span></div>
   <div id="result" class="res"></div>
+  </div>
 </section>
 
 <section class="band hide" id="handin">
   <hr style="margin-top:0">
   <h2>Hand in</h2>
-  <p class="sub">Everything you typed, in order, exactly as you wrote it (not the corrected version).</p>
+  <p class="sub">Everything you wrote, in order, exactly as it was before you checked it with the transcript.</p>
   <div class="hgrid">
     <label>Name<input id="hname" autocomplete="name"></label>
     <label>Episode<input id="hep"></label>
@@ -208,12 +211,12 @@ const $=id=>document.getElementById(id);
 const vid=$('vid'),fileIn=$('file'),cv=$('tape'),fig=$('fig');
 const RATES=[0.5,0.6,0.7,0.8,0.9,1],REPS=[1,2,3],FR=0.02;
 const LEN={s:[2,4.5],m:[3,6.5],l:[5,10]};
-let started=false,key='',url='',dur=0,env=null,segs=[],cur=0,rate=0.9,reps=2,len='m',typed={},left=0,stopAt=0,raf=0,gapT=0,playing=false;
+let draft=null,started=false,key='',url='',dur=0,env=null,segs=[],cur=0,rate=0.9,reps=2,len='m',typed={},left=0,stopAt=0,raf=0,gapT=0,playing=false;
 
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pref=store.get('dh:pref');if(pref){rate=pref.rate||rate;reps=pref.reps||reps;len=pref.len||len}
 let curEp=null,fname='';
-const save=()=>{store.set('dh:pref',{rate,reps,len});if(key)store.set(key,{segs,cur,typed,len,ep:curEp,fname,at:Date.now()})};
+const save=()=>{store.set('dh:pref',{rate,reps,len});if(key)store.set(key,{segs,cur,typed,draft,len,ep:curEp,fname,at:Date.now()})};
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 const status=t=>$('status').textContent=t;
 
@@ -288,10 +291,10 @@ async function load(f){
   catch(e){env=null;status('Could not read the sound shape, so pieces are cut by time.')}
   if(!dur||!isFinite(dur)){status('This file could not be opened. Try another video.');return}
   const old=store.get(key);
-  if(old&&old.segs&&old.segs.length){segs=old.segs;cur=old.cur||0;typed=old.typed||{};len=old.len||len}
-  else{typed={};cut()}
+  if(old&&old.segs&&old.segs.length){segs=old.segs;cur=old.cur||0;typed=old.typed||{};draft=old.draft||null;len=old.len||len}
+  else{typed={};draft=null;cut()}
   $('start').classList.add('hide');$('app').classList.remove('hide');status('');
-  handFrom({typed,segs,ep:curEp,fname},false);save();
+  handFrom({typed,draft,segs,ep:curEp,fname},false);save();
   marks();show();
 }
 
@@ -307,6 +310,11 @@ function show(){
   sofar();
   draw();
 }
+function lockCheck(done){
+  const need=Math.ceil(segs.length*0.9),open=!!draft||done>=need;
+  $('checkwrap').classList.toggle('hide',!open);
+  $('checklock').innerHTML=open?(draft?'Your hand-in copy was saved before you checked, so fixing mistakes now is for practice only.':''):'🔒 Opens when you have written almost every sentence (<b>'+done+' of '+need+'</b>). Write what you hear first, then check.';
+}
 function sofar(){
   const box=$('sofar');let h='';let done=0;
   for(let i=0;i<segs.length;i++){const t=(typed[i]||'').trim();if(t)done++;
@@ -314,6 +322,7 @@ function sofar(){
     else if(i<cur)h+=`<span data-i="${i}" class="gap">…</span> `}
   box.innerHTML=h||'<span class="gap">Nothing yet.</span>';
   $('donecount').textContent=done+' of '+segs.length+' sentences written';
+  lockCheck(done);
   const c=box.querySelector('.cur');if(c)box.scrollTop=Math.max(0,c.offsetTop-box.offsetTop-box.clientHeight/2);
 }
 function view(){
@@ -391,7 +400,7 @@ $('early').onclick=()=>edit(g=>{const lim=cur>0?segs[cur-1].s+0.5:0;g.s=Math.max
 $('later').onclick=()=>edit(g=>{g.e=Math.min(dur,g.e+0.5);if(segs[cur+1]&&segs[cur+1].e-g.e<0.5)g.e=segs[cur+1].e-0.5});
 $('join').onclick=()=>edit(g=>{const n=segs[cur+1];if(!n)return;g.e=n.e;segs.splice(cur+1,1);const t={};Object.keys(typed).forEach(k=>{k=+k;if(k<=cur)t[k]=typed[k];else if(k===cur+1)t[cur]=[t[cur],typed[k]].filter(Boolean).join(' ');else t[k-1]=typed[k]});typed=t});
 $('split').onclick=()=>edit(g=>{if(g.e-g.s<1.2)return;const m=quietest(g.s,g.e);segs.splice(cur+1,0,{s:m,e:g.e});g.e=m;const t={};Object.keys(typed).forEach(k=>{k=+k;t[k>cur?k+1:k]=typed[k]});typed=t});
-$('typed').addEventListener('input',e=>{typed[cur]=e.target.value;save();hand.typed=typed;buildHand();const c=$('sofar').querySelector('.cur');if(c){c.textContent=e.target.value.trim()||'▍';c.classList.toggle('gap',!e.target.value.trim())}});
+$('typed').addEventListener('input',e=>{typed[cur]=e.target.value;save();if(!draft){hand.typed=typed;buildHand()}const c=$('sofar').querySelector('.cur');if(c){c.textContent=e.target.value.trim()||'▍';c.classList.toggle('gap',!e.target.value.trim())}});
 $('typed').addEventListener('keydown',e=>{
   if(e.isComposing)return;
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(cur<segs.length-1)play(cur+1,true);else $('typed').blur();return}
@@ -423,6 +432,7 @@ $('check').onclick=()=>{
   if(!B.length){out.innerHTML='<p class="hint">Nothing typed yet. Type each sentence in the box above.</p>';return}
   const n=A.length,m=B.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
   for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  if(!draft){draft=JSON.parse(JSON.stringify(typed));save();lockCheck(0)}
   const PB=piecesOf();let i=0,j=0,ops=[];
   while(i<n||j<m){
     if(i<n&&j<m&&A[i]===B[j]){ops.push(['m',A[i],i,PB[j]]);i++;j++}
@@ -436,7 +446,7 @@ $('check').onclick=()=>{
 };
 $('result').addEventListener('click',e=>{const w=e.target.closest('[data-p]');if(!w)return;const p=+w.dataset.p;if(p>=0&&!$('app').classList.contains('hide')){play(p,true);scrollTo({top:0,behavior:'smooth'})}});
 $('copy').onclick=async()=>{
-  const t=mine();if(!t){$('msg').textContent='Nothing typed yet.';return}
+  const t=draft?segs.map((_,i)=>(draft[i]||'').trim()).filter(Boolean).join(' '):mine();if(!t){$('msg').textContent='Nothing typed yet.';return}
   try{await navigator.clipboard.writeText(t);$('msg').textContent='Copied.'}catch(e){$('msg').textContent='Copy was blocked. Select the text in the boxes instead.'}
 };
 var EPS=[];try{EPS=JSON.parse($('epdata').textContent)}catch(e){}
@@ -525,7 +535,7 @@ function buildHand(){
   $('hmsg').textContent=L.length?L.length+' lines':'Nothing typed yet.';
 }
 function handFrom(r,standalone){
-  hand={typed:r.typed||{},segs:r.segs||[]};$('hep').value=epLabel(r);
+  hand={typed:r.draft||r.typed||{},segs:r.segs||[]};$('hep').value=epLabel(r);
   $('handin').classList.remove('hide');$('hback').classList.toggle('hide',!standalone);
   if(standalone){$('start').classList.add('hide');scrollTo(0,0)}
   buildHand();
