@@ -283,6 +283,7 @@ async function load(f){
   vid.src=url;vid.load();
   await new Promise(r=>{if(vid.readyState>=1)return r();vid.onloadedmetadata=r;vid.onerror=r;setTimeout(r,15000)});
   dur=vid.duration;
+  $('vdet').classList.toggle('hide',!(vid.videoWidth>0));$('vdet').open=false;
   try{status('Listening for the pauses… (big videos take a little while)');const buf=await f.arrayBuffer();analyse(await decode(buf))}
   catch(e){env=null;status('Could not read the sound shape, so pieces are cut by time.')}
   if(!dur||!isFinite(dur)){status('This file could not be opened. Try another video.');return}
