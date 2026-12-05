@@ -496,7 +496,7 @@ async function record(i,ms,whilePlaying){
   const st=await mic();const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
   const chunks=[];recr=new MediaRecorder(st,mt?{mimeType:mt}:undefined);recr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   const stopped=new Promise(r=>recr.onstop=r);recr.start();srStart();
-  $('spstat').textContent='🔴 Recording… say it now';[$('sayafter'),$('along')].forEach(b=>b.classList.add('live'));
+  $('spstat').textContent='🔴 Recording… say it now (tap the button again when you finish)';[$('sayafter'),$('along')].forEach(b=>b.classList.add('live'));
   if(whilePlaying)await playOnce(i);
   await wait(ms);
   if(recr&&recr.state!=='inactive')recr.stop();await stopped;await srStop();recr=null;
@@ -508,7 +508,7 @@ function playMine(i){return new Promise(res=>{if(!recs[i])return res();if(myAudi
   myAudio=new Audio(URL.createObjectURL(recs[i]));myAudio.onended=res;myAudio.onerror=res;myAudio.play().catch(res)})}
 const segMs=i=>(segs[i].e-segs[i].s)/rate*1000;
 let busy=false;
-async function guard(fn){if(busy)return;busy=true;try{await fn()}catch(e){$('spstat').textContent=e&&e.message==='norec'?'This browser cannot record. Try Chrome or Safari.':'The microphone is blocked. Allow the microphone for this page and try again.';autoStop()}finally{busy=false}}
+async function guard(fn){if(recr&&recr.state==='recording'&&waitRes){clearTimeout(recT);const r=waitRes;waitRes=null;r();return}if(busy)return;busy=true;try{await fn()}catch(e){$('spstat').textContent=e&&e.message==='norec'?'This browser cannot record. Try Chrome or Safari.':'The microphone is blocked. Allow the microphone for this page and try again.';autoStop()}finally{busy=false}}
 $('sayafter').onclick=()=>guard(async()=>{stop();$('spstat').textContent='Listen…';await playOnce(cur);await record(cur,Math.max(2000,segMs(cur)*1.5),false)});
 $('along').onclick=()=>guard(async()=>{stop();await mic();$('spstat').textContent='Get ready…';await wait(600);await record(cur,400,true)});
 $('compare').onclick=()=>guard(async()=>{stop();$('spstat').textContent='CNN…';await playOnce(cur);await wait(300);$('spstat').textContent='You…';await playMine(cur);$('spstat').textContent=''});
