@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dictation Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, friendly, a tool for a tired kid doing homework at night
+   IDEA: a transcription tape deck: the clip is a strip of tape cut into sentence pieces
+   PICTURE: the waveform tape with numbered pieces, the current piece lit yellow
+   COLOUR and TYPE: white ground, ink #15171c, signal red #e5322d, tape yellow #ffd23f; Archivo 800 + Atkinson Hyperlegible
+   LAYOUT: one column; tape on top, giant controls under it, write box, then check */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121318);--ink:light-dark(#15171c,#f1f1f3);--mute:light-dark(#5d6170,#a3a7b5);--line:light-dark(#e3e4ea,#2a2c35);--card:light-dark(#f4f5f8,#1b1d24);--red:light-dark(#e5322d,#ff5a4f);--tape:light-dark(#ffd23f,#ffcf33);--ok:light-dark(#18864b,#4cd68a);--wave:light-dark(#2b2f3a,#c9ccd6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.band{padding:clamp(20px,3.5vw,44px) max(5vw,16px);max-width:1000px;margin:0 auto}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-weight:800;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:24px;margin-bottom:10px}
+.sub{color:var(--mute);margin:6px 0 0}
+button,.pick{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:48px;padding:10px 16px;cursor:pointer;background:var(--card);color:var(--ink);touch-action:manipulation}
+button:focus-visible,.pick:focus-within,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4}
+.pick{display:inline-flex;align-items:center;gap:10px;background:var(--red);color:#fff;font-size:20px;padding:16px 26px;min-height:64px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.steps{display:grid;gap:12px;margin:22px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;background:var(--card);border-radius:16px;padding:14px 16px 14px 58px;position:relative}
+.steps li::before{content:counter(s);position:absolute;left:14px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--tape);color:#15171c;font-weight:700;display:grid;place-items:center}
+.steps b{display:block}
+a{color:var(--red)}
+.keys{font-size:14px;color:var(--mute);margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+kbd{font:700 13px/1 "Atkinson Hyperlegible",sans-serif;background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:4px 7px;color:var(--ink)}
+.sofar-h{margin:20px 0 6px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sofar{background:var(--card);border-radius:14px;padding:14px 16px;line-height:1.8;max-height:260px;overflow:auto;font-size:17px}
+.sofar span{cursor:pointer;border-radius:4px;padding:1px 2px}
+.sofar span:hover{outline:2px solid var(--line)}
+.sofar .cur{background:var(--tape);color:#15171c}
+.sofar .gap{color:var(--mute)}
+.drop{outline:4px dashed var(--red);outline-offset:-8px}
+.res .x[data-p]{cursor:pointer}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0 8px}
+.hgrid label{display:grid;gap:4px;font-weight:700}
+.hgrid input{font:inherit;font-size:17px;padding:10px 12px;min-height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px}
+.chk input{width:22px;height:22px}
+#hout{font-size:16px;margin-top:6px}
+.eps button.dl{flex:none;background:var(--ink);color:var(--bg)}
+.eps button.go{flex:none;background:var(--red);color:#fff;min-width:110px}
+#pickwrap.alt summary{font-weight:700}
+.st{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:30px 0 8px}
+.st span{width:40px;height:40px;border-radius:50%;background:var(--tape);color:#15171c;display:grid;place-items:center;font-size:22px;flex:none}
+.st small{font-family:"Atkinson Hyperlegible",sans-serif;font-weight:400;font-size:16px;color:var(--mute)}
+.tip{margin:0 0 6px;max-width:70ch}
+.tip b{background:var(--card);padding:1px 6px;border-radius:6px}
+.eps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.eps li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:10px 12px}
+.eps .dt{font-weight:700;width:5.6em;flex:none;white-space:nowrap}
+.eps .tt{flex:1;line-height:1.3}
+.eps a.dl{flex:none;cursor:pointer;-webkit-touch-callout:default;background:var(--red);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:10px 14px;min-height:44px;display:inline-flex;align-items:center}
+.eps li.how{background:var(--tape);color:#15171c;display:block}
+.eps li.more{display:none}.eps.all li.more{display:flex}
+#epsmore{margin-top:8px}
+.key{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+
+#status{margin-top:16px;font-weight:700;min-height:1.5em}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.count{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(40px,7vw,60px);line-height:1}
+.count small{font-size:.4em;color:var(--mute);font-weight:700}
+.fig{position:relative;height:150px;margin:16px 0 6px;border-radius:16px;background:var(--card);overflow:hidden;touch-action:manipulation}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.over{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden}
+.over i{position:absolute;top:0;bottom:0;left:0;background:var(--red);border-radius:5px}
+.hint{font-size:14px;color:var(--mute);margin:6px 0 0}
+.ctrl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:12px;margin:18px 0}
+.ctrl button{min-height:92px;font-size:22px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ctrl button span{font-size:14px;font-weight:400;opacity:.85}
+#again{background:var(--tape);color:#15171c;font-size:30px}
+#again.on{box-shadow:0 0 0 5px var(--red) inset}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.row>.lab{width:5.2em;font-weight:700}
+.chip{min-width:62px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+textarea{width:100%;font:inherit;font-size:19px;line-height:1.5;padding:14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+#vbox{margin-top:10px}#vbox video{width:100%;max-height:260px;border-radius:14px;background:#000}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.res{margin-top:14px;font-size:19px;line-height:1.9}
+.res .m{color:var(--ok)}.res .x{background:light-dark(#ffe1df,#4a1d1b);color:var(--red);border-radius:4px;padding:0 3px;font-weight:700}
+.res .e{text-decoration:line-through;color:var(--mute)}
+.score{font-family:Archivo,sans-serif;font-weight:800;font-size:40px}
+.legend{font-size:14px;color:var(--mute)}
+hr{border:0;border-top:2px solid var(--line);margin:28px 0}
+.hide{display:none!important}
+@media(max-width:600px){.ctrl{grid-template-columns:1fr 1fr}.ctrl #again{grid-column:1/-1;order:-1}.row>.lab{width:100%}}
+@media(prefers-reduced-motion:no-preference){#again{transition:transform .12s}#again:active{transform:scale(.97)}}
+</style></head><body>
+
+<section class="band" id="start">
+  <h1>Dictation Helper</h1>
+  <p class="sub">CNN 10 dictation, one sentence at a time: get an episode, open it, listen and write, then hand it in.</p>
+
+  <div id="saved" class="hide">
+    <h2 class="st" style="margin-top:22px">My work <small>Pick one to hand in</small></h2>
+    <ul class="eps" id="savedlist"></ul>
+  </div>
+
+  <h2 class="st" id="h1"><span>1</span>Get an episode</h2>
+  <p class="tip" id="dlhint"></p>
+  <ul class="eps" id="eps"></ul>
+  <p class="hint" id="epsnote">New episodes appear here every morning. You only need to download an episode once.</p>
+
+  <div id="pickwrap">
+  <h2 class="st" id="h2"><span>2</span>Open the file</h2>
+  <p class="tip" id="pickhint"></p>
+  <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center"><label class="pick">Choose file<input type="file" id="file" accept="audio/*,video/*,.mp3"></label><span class="hint" id="drophint">or drag the MP3 from the browser’s download list onto this page</span></div>
+  </div>
+  <div id="status" role="status"></div>
+
+  <h2 class="st" id="h3"><span>3</span>Listen and write</h2>
+  <p class="tip">Listen to the whole episode once at normal speed first. Then go sentence by sentence at 0.9× and type what you hear, at most three listens per sentence. When you finish, check your work with the answer key, then replay the sentences you missed at 1×.</p>
+
+  <details><summary>For parents (부모님 안내)</summary>
+    <p class="hint">아이 기기에서 열려면 이 페이지의 공유 설정이 "링크가 있는 누구나"여야 합니다. 선생님이 팟캐스트에 없는 영상을 지정했다면 그 영상을 화면 기록(아이패드 제어 센터 ●, 윈도우 Win+Alt+R)으로 녹화해서 2단계에서 고르면 됩니다. 파일은 기기 안에서만 처리되고 어디에도 올라가지 않습니다. 팟캐스트 MP3 앞부분 몇십 초는 광고일 수 있습니다.</p>
+  </details>
+</section>
+
+<section class="band hide" id="app">
+  <div class="top">
+    <div><div class="count" id="count">1 <small>/ 1</small></div><div class="hint" id="clock">0:00 – 0:00</div></div>
+    <button id="newf">Other episode</button>
+  </div>
+  <div class="fig" id="fig"><canvas id="tape"></canvas></div>
+  <div class="over"><i id="ov"></i></div>
+  <p class="hint">Tap a piece on the tape to jump to it.</p>
+
+  <div class="ctrl">
+    <button id="prev">◀ Back<span>previous</span></button>
+    <button id="again">▶ Start<span>play sentence 1</span></button>
+    <button id="next">Next ▶<span>next sentence</span></button>
+  </div>
+
+  <div class="row" id="rates"><span class="lab">Speed</span></div>
+  <div class="row" id="reps"><span class="lab">Repeat</span></div>
+
+  <label for="typed" style="display:block;font-weight:700;margin:18px 0 6px">Type what you hear <span class="hint">· saved on this device</span></label>
+  <textarea id="typed" rows="2" autocapitalize="sentences" spellcheck="false" enterkeyhint="next" placeholder="Listen, type this sentence, then press Enter for the next one"></textarea>
+  <p class="keys" id="keys"><kbd>Enter</kbd> next sentence (plays it) <kbd>Esc</kbd> replay this one <kbd>Alt</kbd>+<kbd>←</kbd> go back</p>
+  <div class="sofar-h"><b>Your dictation so far</b> <span class="hint" id="donecount"></span></div>
+  <div id="sofar" class="sofar" aria-live="off"></div>
+
+  <details>
+    <summary>Fix the pieces</summary>
+    <div class="row"><span class="lab">Size</span>
+      <button class="chip" data-len="s">Short</button><button class="chip" data-len="m">Medium</button><button class="chip" data-len="l">Long</button>
+    </div>
+    <div class="row"><span class="lab">This one</span>
+      <button id="early">Start earlier</button><button id="later">End later</button><button id="join">Join with next</button><button id="split">Cut in half</button>
+    </div>
+    <p class="hint">Size re-cuts the whole episode. If a sentence is cut off, use End later; if a piece is too long, use Cut in half.</p>
+  </details>
+  <details id="vdet"><summary>Show video</summary><div id="vbox"><video id="vid" playsinline preload="auto"></video></div></details>
+
+  <hr>
+  <h2>Check my work</h2>
+  <p id="keybox" class="tip"></p>
+  <p class="sub">Paste the transcript below and press Check. Only what you have typed so far is marked.</p>
+  <textarea id="answer" rows="5" placeholder="Paste the transcript here" style="margin-top:12px"></textarea>
+  <div class="row"><button id="check" style="background:var(--red);color:#fff">Check</button><button id="copy">Copy all my sentences</button><span id="msg" class="hint" role="status"></span></div>
+  <div id="result" class="res"></div>
+</section>
+
+<section class="band hide" id="handin">
+  <hr style="margin-top:0">
+  <h2>Hand in</h2>
+  <p class="sub">Everything you typed, in order, exactly as you wrote it (not the corrected version).</p>
+  <div class="hgrid">
+    <label>Name<input id="hname" autocomplete="name"></label>
+    <label>Episode<input id="hep"></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="hnum"> Number each line</label>
+  <textarea id="hout" rows="10" readonly aria-label="Text to hand in"></textarea>
+  <div class="row">
+    <button id="hcopy" style="background:var(--red);color:#fff">Copy</button>
+    <button id="hdocx" class="hide">Save as Word</button>
+    <button id="htxt" class="hide">Save as text</button>
+    <button id="hback" class="hide">Back</button>
+    <span id="hmsg" class="hint" role="status"></span>
+  </div>
+  <p class="hint">Copy and paste it into Google Classroom or an email, or save it as a Word file and attach it.</p>
+</section>
+
+<!--EPISODES-START-->
+<script id="epdata" type="application/json">
+[{"d": "2026-12-04", "t": "The World’s Largest Wildlife Crossing Opens in California", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY2348644276.mp3"},
+{"d": "2026-12-03", "t": "How the World’s Most Popular Video Game Could Help Save Our Oceans", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY9019060146.mp3"},
+{"d": "2026-12-02", "t": "A Trio of Earthquakes Rattles North America From Alaska to Mexico", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY9502511698.mp3"},
+{"d": "2026-12-01", "t": "Will AI Kill This 100-Year-Old Film Technique? One Director Says It’s up to You", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY5601858824.mp3"},
+{"d": "2026-11-30", "t": "The World’s Next Chess Prodigies Are Coming From This Asian Nation", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY9436633552.mp3"},
+{"d": "2026-11-20", "t": "26 Years Later: The US Loses Its Measles-Free Status", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY4396426804.mp3"},
+{"d": "2026-11-19", "t": "How a California Freeway Ban Could Impact a Self-Driving Car Company", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY3862194444.mp3"},
+{"d": "2026-11-18", "t": "A New Octopus Study Spotlights Nature’s Most Extreme Escape Artists", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY7345720081.mp3"},
+{"d": "2026-11-17", "t": "Spacex’s Starship Makes History With Midair Catch Upon Return to Earth", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY3321612276.mp3"},
+{"d": "2026-11-16", "t": "A Rare Nationwide Ground Stop Brings All US Air Traffic to a Standstill", "u": "https://www.podtrac.com/pts/redirect.mp3/pdst.fm/e/swap.fm/track/2nzGkisFXQswLYT5s325/traffic.megaphone.fm/WMHY4210096965.mp3"}]
+</script>
+<!--EPISODES-END-->
+<script>
+{
+const $=id=>document.getElementById(id);
+const vid=$('vid'),fileIn=$('file'),cv=$('tape'),fig=$('fig');
+const RATES=[0.5,0.6,0.7,0.8,0.9,1],REPS=[1,2,3],FR=0.02;
+const LEN={s:[2,4.5],m:[3,6.5],l:[5,10]};
+let started=false,key='',url='',dur=0,env=null,segs=[],cur=0,rate=0.9,reps=2,len='m',typed={},left=0,stopAt=0,raf=0,gapT=0,playing=false;
+
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pref=store.get('dh:pref');if(pref){rate=pref.rate||rate;reps=pref.reps||reps;len=pref.len||len}
+let curEp=null,fname='';
+const save=()=>{store.set('dh:pref',{rate,reps,len});if(key)store.set(key,{segs,cur,typed,len,ep:curEp,fname,at:Date.now()})};
+const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+const status=t=>$('status').textContent=t;
+
+$('rates').insertAdjacentHTML('beforeend',RATES.map(r=>`<button class="chip" data-rate="${r}">${r===1?'1×':r+'×'}</button>`).join(''));
+$('reps').insertAdjacentHTML('beforeend',REPS.map(r=>`<button class="chip" data-reps="${r}">${r===1?'Once':r+' times'}</button>`).join(''));
+const marks=()=>{
+  document.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rate===rate));
+  document.querySelectorAll('[data-reps]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.reps===reps));
+  document.querySelectorAll('[data-len]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.len===len));
+};
+
+function decode(buf){
+  return new Promise((res,rej)=>{
+    const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(!O)return rej(new Error('no audio'));
+    let c;try{c=new O(1,16000,16000)}catch(e){c=new O(1,44100,44100)}
+    const p=c.decodeAudioData(buf,res,rej);if(p&&p.catch)p.catch(rej);
+  });
+}
+function analyse(ab){
+  const sr=ab.sampleRate,hop=Math.max(1,Math.round(sr*FR)),n=ab.length,F=Math.floor(n/hop);
+  const ch=[];for(let i=0;i<ab.numberOfChannels;i++)ch.push(ab.getChannelData(i));
+  const raw=new Float32Array(F);
+  for(let f=0;f<F;f++){let s=0,k=0;for(const d of ch){for(let j=f*hop,e=j+hop;j<e;j+=2){s+=d[j]*d[j];k++}}raw[f]=Math.sqrt(s/k)}
+  env=new Float32Array(F);
+  for(let f=0;f<F;f++){env[f]=(raw[Math.max(0,f-1)]+raw[f]+raw[Math.min(F-1,f+1)])/3}
+  if(!dur||!isFinite(dur))dur=n/sr;
+}
+const pct=(a,p)=>a[Math.min(a.length-1,Math.floor(a.length*p))];
+
+function cut(){
+  const [lo,hi]=LEN[len];segs=[];
+  if(!env||env.length<50){
+    const step=(lo+hi)/2;for(let t=0;t<dur-0.3;t+=step)segs.push({s:t,e:Math.min(dur,t+step)});
+  }else{
+    const sorted=Float32Array.from(env).sort(),floor=pct(sorted,.15),top=pct(sorted,.9),th=floor+(top-floor)*.2;
+    const runs=[];let a=-1;
+    for(let f=0;f<=env.length;f++){const q=f<env.length&&env[f]<th;if(q&&a<0)a=f;if(!q&&a>=0){if(f-a>=8)runs.push({c:(a+f)/2*FR,l:f-a,a:a*FR,b:f*FR});a=-1}}
+    let first=0;while(first<env.length&&env[first]<th)first++;
+    let last=env.length-1;while(last>0&&env[last]<th)last--;
+    const t0=Math.max(0,first*FR-0.25),t1=Math.min(dur,last*FR+0.35);
+    let start=t0;const cuts=[];
+    for(;;){
+      const win=runs.filter(r=>r.c>start+lo&&r.c<=start+hi&&r.c<t1-1);
+      if(win.length){const b=win.reduce((x,y)=>y.l>x.l?y:x);cuts.push(b.c);start=b.c;continue}
+      const nx=runs.find(r=>r.c>start+hi&&r.c<t1-1);if(!nx)break;cuts.push(nx.c);start=nx.c;
+    }
+    const pts=[t0,...cuts,t1];
+    for(let i=0;i<pts.length-1;i++)segs.push({s:pts[i],e:pts[i+1]});
+    if(segs.length>1&&segs.at(-1).e-segs.at(-1).s<lo*.6){const z=segs.pop();segs.at(-1).e=z.e}
+    let i=0;while(i<segs.length){const g=segs[i];if(g.e-g.s>hi*1.35){const m=quietest(g.s,g.e);segs.splice(i,1,{s:g.s,e:m},{s:m,e:g.e})}else i++}
+  }
+  if(!segs.length)segs=[{s:0,e:dur}];
+  cur=0;
+}
+function quietest(s,e){
+  const a=s+(e-s)*.3,b=e-(e-s)*.3;if(!env)return (s+e)/2;
+  let best=a,v=1e9;for(let f=Math.floor(a/FR);f<Math.floor(b/FR)&&f<env.length;f++){if(env[f]<v){v=env[f];best=f*FR}}
+  return best;
+}
+
+async function load(f){
+  if(!f)return;
+  stop();started=false;key='dh:'+f.name+':'+f.size;fname=f.name;keyFor(f.name);env=null;dur=0;
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);
+  status('Opening the video…');
+  vid.src=url;vid.load();
+  await new Promise(r=>{if(vid.readyState>=1)return r();vid.onloadedmetadata=r;vid.onerror=r;setTimeout(r,15000)});
+  dur=vid.duration;
+  try{status('Listening for the pauses… (big videos take a little while)');const buf=await f.arrayBuffer();analyse(await decode(buf))}
+  catch(e){env=null;status('Could not read the sound shape, so pieces are cut by time.')}
+  if(!dur||!isFinite(dur)){status('This file could not be opened. Try another video.');return}
+  const old=store.get(key);
+  if(old&&old.segs&&old.segs.length){segs=old.segs;cur=old.cur||0;typed=old.typed||{};len=old.len||len}
+  else{typed={};cut()}
+  $('start').classList.add('hide');$('app').classList.remove('hide');status('');
+  handFrom({typed,segs,ep:curEp,fname},false);save();
+  marks();show();
+}
+
+function seg(){return segs[cur]}
+function againLabel(){$('again').innerHTML=started?'⟲ Again<span>replay this one</span>':'▶ Start<span>play sentence '+(cur+1)+'</span>'}
+function show(){
+  const g=seg();
+  $('count').innerHTML=`${cur+1} <small>/ ${segs.length}</small>`;
+  $('clock').textContent=`${fmt(g.s)} – ${fmt(g.e)}  ·  ${(g.e-g.s).toFixed(1)} s`;
+  $('typed').value=typed[cur]||'';
+  againLabel();$('prev').disabled=cur===0;$('next').disabled=cur===segs.length-1;
+  $('ov').style.width=((cur+1)/segs.length*100)+'%';
+  sofar();
+  draw();
+}
+function sofar(){
+  const box=$('sofar');let h='';let done=0;
+  for(let i=0;i<segs.length;i++){const t=(typed[i]||'').trim();if(t)done++;
+    if(t||i===cur)h+=`<span data-i="${i}" class="${i===cur?'cur':''}${t?'':' gap'}">${t?esc(t):'▍'}</span> `;
+    else if(i<cur)h+=`<span data-i="${i}" class="gap">…</span> `}
+  box.innerHTML=h||'<span class="gap">Nothing yet.</span>';
+  $('donecount').textContent=done+' of '+segs.length+' sentences written';
+  const c=box.querySelector('.cur');if(c)box.scrollTop=Math.max(0,c.offsetTop-box.offsetTop-box.clientHeight/2);
+}
+function view(){
+  const W=Math.min(dur,45),g=seg(),mid=(g.s+g.e)/2;
+  const a=Math.max(0,Math.min(dur-W,mid-W/2));return [a,a+W];
+}
+function draw(){
+  const r=fig.getBoundingClientRect(),W=r.width,H=r.height,d=window.devicePixelRatio||1;
+  if(!W||!segs.length)return;
+  cv.width=W*d;cv.height=H*d;const c=cv.getContext('2d');c.scale(d,d);
+  const col=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+  const [a,b]=view(),X=t=>(t-a)/(b-a)*W;
+  segs.forEach((g,i)=>{
+    if(g.e<a||g.s>b)return;
+    const x0=X(g.s),x1=X(g.e);
+    c.fillStyle=i===cur?col('--tape'):(i%2?'rgba(128,128,140,.10)':'rgba(128,128,140,.20)');
+    c.fillRect(x0+1,0,x1-x0-2,H);
+    if(x1-x0>22){c.fillStyle=i===cur?'#15171c':col('--mute');c.font='700 13px "Atkinson Hyperlegible",sans-serif';c.fillText(i+1,x0+6,18)}
+  });
+  if(env){
+    let mx=0;for(let f=Math.floor(a/FR);f<b/FR&&f<env.length;f++)mx=Math.max(mx,env[f]);mx=mx||1;
+    c.fillStyle=col('--wave');const mid=H/2+8;
+    for(let x=0;x<W;x+=3){
+      const f0=Math.floor((a+x/W*(b-a))/FR),f1=Math.floor((a+(x+3)/W*(b-a))/FR);let v=0;
+      for(let f=f0;f<=f1&&f<env.length;f++)v=Math.max(v,env[f]);
+      const h=Math.max(1,v/mx*(H/2-14));c.fillRect(x,mid-h,2,h*2);
+    }
+  }
+  if(playing||vid.currentTime>0){c.fillStyle=col('--red');c.fillRect(X(vid.currentTime)-1,0,3,H)}
+}
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function play(i,fresh){
+  clearTimeout(gapT);cancelAnimationFrame(raf);
+  if(i<0||i>=segs.length)return;
+  if(i!==cur){cur=i;show();save()}
+  if(fresh)left=reps;
+  if(!started){started=true;againLabel()}
+  const g=seg();stopAt=g.e;
+  vid.playbackRate=rate;vid.currentTime=g.s;
+  const p=vid.play();if(p&&p.catch)p.catch(()=>{playing=false;$('again').classList.remove('on')});
+  vid.playbackRate=rate;playing=true;$('again').classList.add('on');
+  const loop=()=>{
+    if(vid.currentTime>=stopAt||vid.ended){
+      vid.pause();left--;draw();
+      if(left>0){gapT=setTimeout(()=>play(cur,false),1000)}else{playing=false;$('again').classList.remove('on')}
+      return;
+    }
+    if(vid.paused&&!vid.seeking&&vid.readyState>2){playing=false;$('again').classList.remove('on');return}
+    draw();raf=requestAnimationFrame(loop);
+  };
+  raf=requestAnimationFrame(loop);
+}
+function stop(){clearTimeout(gapT);cancelAnimationFrame(raf);try{vid.pause()}catch(e){}playing=false;$('again').classList.remove('on')}
+
+fileIn.onchange=e=>load(e.target.files[0]);
+$('newf').onclick=()=>{stop();$('file').value='';$('app').classList.add('hide');$('handin').classList.add('hide');$('start').classList.remove('hide');listSaved()};
+$('again').onclick=()=>play(cur,true);
+$('prev').onclick=()=>play(cur-1,true);
+$('next').onclick=()=>play(cur+1,true);
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-rate],[data-reps],[data-len]');if(!t)return;
+  if(t.dataset.rate){rate=+t.dataset.rate;vid.playbackRate=rate}
+  if(t.dataset.reps){reps=+t.dataset.reps;left=Math.min(left,reps)}
+  if(t.dataset.len){len=t.dataset.len;stop();cut();show()}
+  marks();save();
+});
+fig.addEventListener('click',e=>{
+  const r=fig.getBoundingClientRect(),[a,b]=view(),t=a+(e.clientX-r.left)/r.width*(b-a);
+  const i=segs.findIndex(g=>t>=g.s&&t<g.e);if(i>=0)play(i,true);
+});
+const edit=fn=>{stop();fn(seg());show();save()};
+$('early').onclick=()=>edit(g=>{const lim=cur>0?segs[cur-1].s+0.5:0;g.s=Math.max(lim,g.s-0.4);if(cur>0)segs[cur-1].e=Math.max(segs[cur-1].e,g.s)});
+$('later').onclick=()=>edit(g=>{g.e=Math.min(dur,g.e+0.5);if(segs[cur+1]&&segs[cur+1].e-g.e<0.5)g.e=segs[cur+1].e-0.5});
+$('join').onclick=()=>edit(g=>{const n=segs[cur+1];if(!n)return;g.e=n.e;segs.splice(cur+1,1);const t={};Object.keys(typed).forEach(k=>{k=+k;if(k<=cur)t[k]=typed[k];else if(k===cur+1)t[cur]=[t[cur],typed[k]].filter(Boolean).join(' ');else t[k-1]=typed[k]});typed=t});
+$('split').onclick=()=>edit(g=>{if(g.e-g.s<1.2)return;const m=quietest(g.s,g.e);segs.splice(cur+1,0,{s:m,e:g.e});g.e=m;const t={};Object.keys(typed).forEach(k=>{k=+k;t[k>cur?k+1:k]=typed[k]});typed=t});
+$('typed').addEventListener('input',e=>{typed[cur]=e.target.value;save();hand.typed=typed;buildHand();const c=$('sofar').querySelector('.cur');if(c){c.textContent=e.target.value.trim()||'▍';c.classList.toggle('gap',!e.target.value.trim())}});
+$('typed').addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(cur<segs.length-1)play(cur+1,true);else $('typed').blur();return}
+  if(e.key==='Escape'){e.preventDefault();play(cur,true);return}
+  if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();play(cur-1,true);return}
+  if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();play(cur+1,true)}
+});
+$('sofar').addEventListener('click',e=>{const sp=e.target.closest('[data-i]');if(sp){play(+sp.dataset.i,true);$('typed').focus()}});
+['prev','again','next'].forEach(id=>$(id).addEventListener('click',()=>{if(!isTouch)$('typed').focus()}));
+document.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();document.body.classList.add('drop')}});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];document.body.classList.remove('drop');if(!f)return;e.preventDefault();if(/^(audio|video)\//.test(f.type)||/\.(mp3|m4a|mp4|mov|wav)$/i.test(f.name))load(f)});
+$('vdet').addEventListener('toggle',draw);
+
+document.addEventListener('keydown',e=>{
+  if($('app').classList.contains('hide')||/TEXTAREA|INPUT/.test(e.target.tagName))return;
+  if(e.key===' '){e.preventDefault();play(cur,true)}
+  if(e.key==='ArrowRight')play(cur+1,true);
+  if(e.key==='ArrowLeft')play(cur-1,true);
+});
+
+const words=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\(.*?\)|\[.*?\]/g,' ').match(/[a-z0-9]+(?:'[a-z]+)?/g)||[];
+const mine=()=>segs.map((_,i)=>(typed[i]||'').trim()).filter(Boolean).join(' ');
+const piecesOf=()=>{const p=[];segs.forEach((_,i)=>{words(typed[i]||'').forEach(()=>p.push(i))});return p};
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('check').onclick=()=>{
+  const A=words($('answer').value),B=words(mine()),out=$('result');
+  if(!A.length){out.innerHTML='<p class="hint">Paste the transcript first.</p>';return}
+  if(!B.length){out.innerHTML='<p class="hint">Nothing typed yet. Type each sentence in the box above.</p>';return}
+  const n=A.length,m=B.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=A[i]===B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const PB=piecesOf();let i=0,j=0,ops=[];
+  while(i<n||j<m){
+    if(i<n&&j<m&&A[i]===B[j]){ops.push(['m',A[i],i,PB[j]]);i++;j++}
+    else if(j<m&&(i>=n||L[i][j+1]>=L[i+1][j])){ops.push(['e',B[j],-1,PB[j]]);j++}
+    else{ops.push(['x',A[i],i,PB[Math.min(j,m-1)]]);i++}
+  }
+  let lastM=-1;ops.forEach(o=>{if(o[0]==='m')lastM=Math.max(lastM,o[2])});
+  const upto=lastM;let ok=0,tot=0;const html=[],rest=[];
+  ops.forEach(o=>{if(o[2]>upto){rest.push(o[1]);return}if(o[0]==='m')ok++;if(o[0]!=='e')tot++;html.push(o[0]==='x'?`<span class="x" data-p="${o[3]}" title="Replay this part">${esc(o[1])}</span>`:`<span class="${o[0]}">${esc(o[1])}</span>`)});
+  out.innerHTML=`<div class="score">${tot?Math.round(ok/tot*100):0}%</div><p class="legend">${ok} of ${tot} words right so far · <span class="m">green</span> = right · <span class="x">red</span> = missed or wrong · <span class="e">grey</span> = your extra word. Tap a red word to hear that part again.</p><p>${html.join(' ')}</p>`+(rest.length?`<details><summary>Not done yet (${rest.length} words)</summary><p class="legend">${esc(rest.join(' '))}</p></details>`:'');
+};
+$('result').addEventListener('click',e=>{const w=e.target.closest('[data-p]');if(!w)return;const p=+w.dataset.p;if(p>=0&&!$('app').classList.contains('hide')){play(p,true);scrollTo({top:0,behavior:'smooth'})}});
+$('copy').onclick=async()=>{
+  const t=mine();if(!t){$('msg').textContent='Nothing typed yet.';return}
+  try{await navigator.clipboard.writeText(t);$('msg').textContent='Copied.'}catch(e){$('msg').textContent='Copy was blocked. Select the text in the boxes instead.'}
+};
+var EPS=[];try{EPS=JSON.parse($('epdata').textContent)}catch(e){}
+const isIPad=/iPad|iPhone/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const isTouch=isIPad||/Android/.test(navigator.userAgent);
+$('dlhint').innerHTML=isTouch?'<b>Press and hold</b> the red <b>Save MP3</b> button, then tap <b>Download Linked File</b> (다운로드). A normal tap only plays it.':'<b>Right-click</b> the red <b>Save MP3</b> button and choose <b>Save link as…</b>';
+if(isTouch){$('drophint').remove();$('keys').remove();$('typed').placeholder='Listen, type this sentence, then tap Next'}
+$('pickhint').innerHTML=isTouch?'Tap <b>Choose file</b>, pick <b>Choose File</b> (or Browse), then open the <b>Downloads</b> folder and tap the file.':'Click <b>Choose file</b> and pick the .mp3 from your <b>Downloads</b> folder.';
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dlab=d=>{const [y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd).getDay();return DAY[w]+' '+m+'/'+dd};
+const ytq=t=>'https://www.youtube.com/results?search_query='+encodeURIComponent('CNN 10 '+t);
+if(EPS.length){
+  $('eps').innerHTML=EPS.map((e,i)=>`<li class="${i>=5?'more':''}"><span class="dt">${esc(dlab(e.d))}</span><span class="tt">${esc(e.t)}<br><span class="hint">File name: ${esc((e.u.match(/WMHY\d+\.mp3/)||[''])[0])}</span></span><a class="dl" data-u="${esc(e.u)}" role="button" tabindex="0">Save MP3</a></li>`).join('');
+  if(EPS.length>5)$('eps').insertAdjacentHTML('afterend','<button id="epsmore">Show older</button>');
+  let lpT=0;
+  $('eps').addEventListener('pointerdown',e=>{const a=e.target.closest('a.dl');if(!a)return;clearTimeout(lpT);a.removeAttribute('href');
+    if(e.pointerType==='touch')lpT=setTimeout(()=>a.setAttribute('href',a.dataset.u),300)});
+  $('eps').addEventListener('pointerup',e=>{clearTimeout(lpT)});
+  $('eps').addEventListener('contextmenu',e=>{const a=e.target.closest('a.dl');if(a)a.setAttribute('href',a.dataset.u)});
+  $('eps').addEventListener('click',e=>{
+    const a=e.target.closest('a.dl');if(!a)return;e.preventDefault();a.removeAttribute('href');
+    document.querySelectorAll('.eps .how').forEach(x=>x.remove());
+    a.closest('li').insertAdjacentHTML('afterend',`<li class="how">${isTouch?'Don’t tap. <b>Press and hold</b> the red button, then choose <b>Download Linked File</b> (링크된 파일 다운로드).':'Don’t click. <b>Right-click</b> the red button and choose <b>Save link as…</b> It saves straight to Downloads.<br>No <b>Save link as…</b> in the menu? You are in the Claude app. Open this page in Chrome or Edge instead (bookmark it there), or choose <b>Open link in browser</b> and then <b>⋮ → Download</b> in the player.'}</li>`);
+  });
+  const mb=$('epsmore');if(mb)mb.onclick=()=>{$('eps').classList.add('all');mb.remove()};
+}else{$('eps').innerHTML='<li><span class="tt">The episode list did not load. Ask a parent to download the MP3.</span></li>'}
+
+const FEED='https://feeds.megaphone.fm/WMHY2232473209';
+const nyDate=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
+async function liveList(){
+  const ac=new AbortController();const t=setTimeout(()=>ac.abort(),8000);
+  try{
+    const x=await (await fetch(FEED,{signal:ac.signal,cache:'no-cache'})).text();
+    const doc=new DOMParser().parseFromString(x,'text/xml');
+    const out=[...doc.querySelectorAll('item')].slice(0,15).map(it=>{const en=it.querySelector('enclosure');const pd=new Date((it.querySelector('pubDate')||{}).textContent);
+      return {d:isNaN(pd)?'':nyDate(pd),t:((it.querySelector('title')||{}).textContent||'').trim(),u:en&&en.getAttribute('url')}}).filter(e=>e.u&&e.d);
+    return out.length?out:null;
+  }catch(e){return null}finally{clearTimeout(t)}
+}
+var LIVE=false;
+async function getEp(u,name){
+  status('Getting the episode… 0%');
+  const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);
+  const total=+r.headers.get('content-length')||0,rd=r.body&&r.body.getReader();let got=0;const parts=[];
+  if(rd){for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(total)status('Getting the episode… '+Math.round(got/total*100)+'%')}}
+  else parts.push(new Uint8Array(await r.arrayBuffer()));
+  return new File(parts,name,{type:'audio/mpeg'});
+}
+const wid=u=>((u||'').match(/WMHY\d+/)||[''])[0];
+async function startEp(u){
+  document.querySelectorAll('.eps .go').forEach(b=>b.disabled=true);
+  try{await load(await getEp(u,wid(u)+'.mp3'))}
+  catch(e){status('Could not get this episode. Check the internet and try again.')}
+  finally{document.querySelectorAll('.eps .go').forEach(b=>b.disabled=false)}
+}
+(async()=>{
+  const L=await liveList();if(!L)return;
+  LIVE=true;EPS=L;
+  $('h1').innerHTML='<span>1</span>Pick an episode';
+  $('dlhint').innerHTML='Press <b>Start</b>. The episode opens right here, no download needed.';
+  $('eps').classList.remove('all');const om=$('epsmore');if(om)om.remove();
+  $('eps').innerHTML=EPS.map((e,i)=>`<li class="${i>=5?'more':''}"><span class="dt">${esc(dlab(e.d))}</span><span class="tt">${esc(e.t)}</span><button class="go" data-u="${esc(e.u)}">Start ▶</button></li>`).join('');
+  if(EPS.length>5){$('eps').insertAdjacentHTML('afterend','<button id="epsmore">Show older</button>');$('epsmore').onclick=e=>{$('eps').classList.add('all');e.target.remove()}}
+  $('eps').addEventListener('click',e=>{const b=e.target.closest('button.go');if(b)startEp(b.dataset.u)});
+  $('epsnote').textContent='New episodes show up here on their own. Your typing is saved on this device, so you can stop and come back.';
+  const pw=$('pickwrap');pw.classList.add('alt');
+  pw.innerHTML='<details><summary>Have a video or MP3 file instead? Open it</summary>'+pw.innerHTML.replace(/<h2[^>]*>.*?<\/h2>/,'')+'</details>';
+  $('file').onchange=ev=>load(ev.target.files[0]);
+  $('h3').innerHTML='<span>2</span>Listen and write';
+  listSaved();
+})();
+function keyFor(name){
+  const id=(name.match(/WMHY\d+/)||[])[0];const e=id&&EPS.find(x=>x.u.includes(id));curEp=e?{d:e.d,t:e.t}:null;
+  $('keybox').innerHTML=(e?`This episode: <b>${esc(dlab(e.d))} · ${esc(e.t)}</b><br><a class="key" href="${esc(ytq(e.t))}" target="_blank" rel="noopener">Answer key: find this episode on YouTube →</a>`:`<a class="key" href="https://www.youtube.com/@CNN10/videos" target="_blank" rel="noopener">Answer key: CNN 10 on YouTube →</a>`)+' Open the video, tap <b>…more</b> under it, then <b>Show transcript</b>, and copy the text.';
+}
+
+let hand={typed:{},segs:[]};
+const hn=$('hname');try{hn.value=localStorage.getItem('dh:name')||''}catch(e){}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const epLabel=r=>r.ep?('CNN 10 · '+dlab(r.ep.d)+' · '+r.ep.t):('CNN 10 · '+(r.fname||''));
+function lines(){const n=Math.max(hand.segs.length,...Object.keys(hand.typed).map(k=>+k+1),0);const out=[];for(let i=0;i<n;i++){const t=(hand.typed[i]||'').trim();if(t)out.push(t)}return out}
+function buildHand(){
+  const L=lines(),num=$('hnum').checked;
+  const head=['Name: '+hn.value.trim(),'Date: '+today(),'Episode: '+$('hep').value.trim(),''];
+  $('hout').value=head.concat(L.map((t,i)=>num?(i+1)+'. '+t:t)).join('\n');
+  $('hmsg').textContent=L.length?L.length+' lines':'Nothing typed yet.';
+}
+function handFrom(r,standalone){
+  hand={typed:r.typed||{},segs:r.segs||[]};$('hep').value=epLabel(r);
+  $('handin').classList.remove('hide');$('hback').classList.toggle('hide',!standalone);
+  if(standalone){$('start').classList.add('hide');scrollTo(0,0)}
+  buildHand();
+}
+hn.addEventListener('input',()=>{try{localStorage.setItem('dh:name',hn.value)}catch(e){}buildHand()});
+$('hep').addEventListener('input',buildHand);$('hnum').addEventListener('change',buildHand);
+$('hback').onclick=()=>{$('handin').classList.add('hide');$('start').classList.remove('hide')};
+$('hcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('hout').value);$('hmsg').textContent='Copied. Paste it where your teacher wants it.'}catch(e){$('hout').select();$('hmsg').textContent='Copy was blocked. The text is selected: press Ctrl+C (or Copy).'}};
+function listSaved(){
+  if(typeof LIVE==='undefined')return;
+  const rows=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^dh:.+:\d+$/.test(k))continue;const r=store.get(k);if(!r||!r.typed)continue;const n=Object.values(r.typed).filter(t=>t&&t.trim()).length;if(n)rows.push({k,r,n})}}catch(e){}
+  rows.sort((a,b)=>(b.r.at||0)-(a.r.at||0));
+  $('saved').classList.toggle('hide',!rows.length);
+  $('savedlist').innerHTML=rows.map((x,i)=>`<li><span class="tt">${esc(epLabel(x.r))}<br><span class="hint">${x.n} sentences written</span></span>${LIVE&&wid(x.r.fname)?`<button class="go" data-c="${i}">Continue</button>`:''}<button class="dl" data-h="${i}">Hand in</button></li>`).join('');
+  $('savedlist').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const r=rows[+b.dataset.c].r,e=EPS.find(x=>wid(x.u)===wid(r.fname));startEp(e?e.u:'https://traffic.megaphone.fm/'+r.fname)});
+  $('savedlist').querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>handFrom(rows[+b.dataset.h].r,true));
+}
+listSaved();
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const [name,text] of files){
+    const nb=enc.encode(name),db=enc.encode(text),c=crc32(db);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,db.length,true);h.setUint32(22,db.length,true);h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,db);
+    const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint32(16,c,true);e.setUint32(20,db.length,true);e.setUint32(24,db.length,true);e.setUint16(28,nb.length,true);e.setUint32(42,off,true);
+    cen.push(new Uint8Array(e.buffer),nb);off+=30+nb.length+db.length;
+  }
+  const size=cen.reduce((a,b)=>a+b.length,0),end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,size,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(end.buffer)]);
+}
+const xe=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function docx(text){
+  const ps=text.split('\n').map((t,i)=>`<w:p><w:pPr><w:spacing w:after="${i<3?0:120}"/></w:pPr><w:r><w:rPr>${i<3?'<w:b/>':''}<w:sz w:val="24"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r></w:p>`).join('');
+  return zip([
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+ps+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>']
+  ]);
+}
+const fbase=()=>('CNN10 '+($('hep').value.replace(/^CNN 10 · /,'').replace(/\//g,'-'))+' - '+(hn.value.trim()||'dictation')).replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,' ').trim().slice(0,120);
+(async()=>{
+  let dl=null;try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
+  if(!dl)dl={save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}};
+  $('hdocx').classList.remove('hide');$('htxt').classList.remove('hide');
+  const go=async(name,data)=>{try{await dl.save({filename:name,data});$('hmsg').textContent='Saved: '+name}catch(e){const c=e&&e.code;if(c==='declined')$('hmsg').textContent='Not saved.';else if(c==='rate_limited')$('hmsg').textContent='Wait a moment and try again.';else{$('hmsg').textContent='Saving is not available here. Use Copy instead.';$('hdocx').classList.add('hide');$('htxt').classList.add('hide')}}};
+  $('hdocx').onclick=()=>go(fbase()+'.docx',docx($('hout').value));
+  $('htxt').onclick=()=>go(fbase()+'.txt',$('hout').value);
+})();
+
+marks();
+}
+</script>
+</body></html>
