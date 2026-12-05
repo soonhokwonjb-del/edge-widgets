@@ -90,6 +90,17 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .legend{font-size:14px;color:var(--mute)}
 hr{border:0;border-top:2px solid var(--line);margin:28px 0}
 .hide{display:none!important}
+.modes{display:inline-flex;background:var(--card);border-radius:16px;padding:4px;gap:4px;margin-top:14px}
+.modes button{min-height:46px;padding:8px 18px;background:transparent}
+.modes button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.sp button{min-height:72px;font-size:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.sp button span{font-size:13px;font-weight:400;opacity:.85}
+.sp button.rec{background:var(--red);color:#fff}
+.sp button.live{box-shadow:0 0 0 5px var(--tape) inset}
+.script{background:var(--card);border-radius:14px;padding:14px 16px;font-size:21px;line-height:1.5;min-height:3em}
+.script.blur{filter:blur(7px);user-select:none}
+.heard{font-size:17px;margin-top:10px}.heard .m{color:var(--ok)}.heard .x{color:var(--red);font-weight:700;text-decoration:underline}
 @media(max-width:600px){.ctrl{grid-template-columns:1fr 1fr}.ctrl #again{grid-column:1/-1;order:-1}.row>.lab{width:100%}}
 @media(prefers-reduced-motion:no-preference){#again{transition:transform .12s}#again:active{transform:scale(.97)}}
 </style></head><body>
@@ -115,8 +126,8 @@ hr{border:0;border-top:2px solid var(--line);margin:28px 0}
   </div>
   <div id="status" role="status"></div>
 
-  <h2 class="st" id="h3"><span>3</span>Listen and write</h2>
-  <p class="tip">Listen to the whole episode once at normal speed first. Then go sentence by sentence at 0.9× and type what you hear, at most three listens per sentence. When you finish, check your work with the answer key, then replay the sentences you missed at 1×.</p>
+  <h2 class="st" id="h3"><span>3</span>Listen, write, speak</h2>
+  <p class="tip">Listen to the whole episode once at normal speed first. Then go sentence by sentence at 0.9× and type what you hear, at most three listens per sentence. When you finish, check your work with the answer key. Then switch to <b>🗣 Speak</b> and shadow every sentence: listen, say it the same way, and compare your voice with CNN.</p>
 
   <details><summary>For parents (부모님 안내)</summary>
     <p class="hint">아이 기기에서 열려면 이 페이지의 공유 설정이 "링크가 있는 누구나"여야 합니다. 선생님이 팟캐스트에 없는 영상을 지정했다면 그 영상을 화면 기록(아이패드 제어 센터 ●, 윈도우 Win+Alt+R)으로 녹화해서 2단계에서 고르면 됩니다. 파일은 기기 안에서만 처리되고 어디에도 올라가지 않습니다. 팟캐스트 MP3 앞부분 몇십 초는 광고일 수 있습니다.</p>
@@ -128,6 +139,7 @@ hr{border:0;border-top:2px solid var(--line);margin:28px 0}
     <div><div class="count" id="count">1 <small>/ 1</small></div><div class="hint" id="clock">0:00 – 0:00</div></div>
     <button id="newf">Other episode</button>
   </div>
+  <div class="modes" role="group" aria-label="Mode"><button id="mWrite" aria-pressed="true">✍️ Write</button><button id="mSpeak" aria-pressed="false">🗣 Speak</button></div>
   <div class="fig" id="fig"><canvas id="tape"></canvas></div>
   <div class="over"><i id="ov"></i></div>
   <p class="hint">Tap a piece on the tape to jump to it.</p>
@@ -141,11 +153,28 @@ hr{border:0;border-top:2px solid var(--line);margin:28px 0}
   <div class="row" id="rates"><span class="lab">Speed</span></div>
   <div class="row" id="reps"><span class="lab">Repeat</span></div>
 
+  <div id="writebox">
   <label for="typed" style="display:block;font-weight:700;margin:18px 0 6px">Type what you hear <span class="hint">· saved on this device</span></label>
   <textarea id="typed" rows="2" autocapitalize="sentences" spellcheck="false" enterkeyhint="next" placeholder="Listen, type this sentence, then press Enter for the next one"></textarea>
   <p class="keys" id="keys"><kbd>Enter</kbd> next sentence (plays it) <kbd>Esc</kbd> replay this one <kbd>Alt</kbd>+<kbd>←</kbd> go back</p>
   <div class="sofar-h"><b>Your dictation so far</b> <span class="hint" id="donecount"></span></div>
   <div id="sofar" class="sofar" aria-live="off"></div>
+  </div>
+  <div id="speakbox" class="hide">
+    <p class="tip" style="margin-top:18px">Listen, then say the sentence out loud the same way: same speed, same stress, same pauses. Use headphones for <b>Shadow along</b>.</p>
+    <div class="script" id="script"></div>
+    <label class="chk"><input type="checkbox" id="hidew"> Hide the words (harder)</label>
+    <div class="sp">
+      <button id="sayafter" class="rec">🎙 Say it after<span>listen, then repeat</span></button>
+      <button id="along">🗣 Shadow along<span>speak while it plays</span></button>
+      <button id="compare" disabled>⇄ Compare<span>CNN, then you</span></button>
+      <button id="auto">⏵ Auto practice<span>every sentence, hands-free</span></button>
+    </div>
+    <div class="hint" id="spstat" role="status"></div>
+    <div class="heard" id="heard"></div>
+    <label class="chk hide" id="srwrap"><input type="checkbox" id="srchk"> Check my speaking <span class="hint">(the browser's speech service listens and shows the words it heard)</span></label>
+    <div class="sofar-h"><b>Spoken</b> <span class="hint" id="spcount"></span></div>
+  </div>
 
   <details>
     <summary>Fix the pieces</summary>
@@ -211,12 +240,12 @@ const $=id=>document.getElementById(id);
 const vid=$('vid'),fileIn=$('file'),cv=$('tape'),fig=$('fig');
 const RATES=[0.5,0.6,0.7,0.8,0.9,1],REPS=[1,2,3],FR=0.02;
 const LEN={s:[2,4.5],m:[3,6.5],l:[5,10]};
-let draft=null,started=false,key='',url='',dur=0,env=null,segs=[],cur=0,rate=0.9,reps=2,len='m',typed={},left=0,stopAt=0,raf=0,gapT=0,playing=false;
+let afterPlay=null,spoken={},mode='write',draft=null,started=false,key='',url='',dur=0,env=null,segs=[],cur=0,rate=0.9,reps=2,len='m',typed={},left=0,stopAt=0,raf=0,gapT=0,playing=false;
 
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const pref=store.get('dh:pref');if(pref){rate=pref.rate||rate;reps=pref.reps||reps;len=pref.len||len}
 let curEp=null,fname='';
-const save=()=>{store.set('dh:pref',{rate,reps,len});if(key)store.set(key,{segs,cur,typed,draft,len,ep:curEp,fname,at:Date.now()})};
+const save=()=>{store.set('dh:pref',{rate,reps,len});if(key)store.set(key,{segs,cur,typed,draft,spoken,len,ep:curEp,fname,at:Date.now()})};
 const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
 const status=t=>$('status').textContent=t;
 
@@ -291,8 +320,8 @@ async function load(f){
   catch(e){env=null;status('Could not read the sound shape, so pieces are cut by time.')}
   if(!dur||!isFinite(dur)){status('This file could not be opened. Try another video.');return}
   const old=store.get(key);
-  if(old&&old.segs&&old.segs.length){segs=old.segs;cur=old.cur||0;typed=old.typed||{};draft=old.draft||null;len=old.len||len}
-  else{typed={};draft=null;cut()}
+  if(old&&old.segs&&old.segs.length){segs=old.segs;cur=old.cur||0;typed=old.typed||{};draft=old.draft||null;spoken=old.spoken||{};len=old.len||len}
+  else{typed={};draft=null;spoken={};cut()}
   $('start').classList.add('hide');$('app').classList.remove('hide');status('');
   handFrom({typed,draft,segs,ep:curEp,fname},false);save();
   marks();show();
@@ -305,7 +334,7 @@ function show(){
   $('count').innerHTML=`${cur+1} <small>/ ${segs.length}</small>`;
   $('clock').textContent=`${fmt(g.s)} – ${fmt(g.e)}  ·  ${(g.e-g.s).toFixed(1)} s`;
   $('typed').value=typed[cur]||'';
-  againLabel();$('prev').disabled=cur===0;$('next').disabled=cur===segs.length-1;
+  againLabel();if(typeof spShow==='function')spShow();$('prev').disabled=cur===0;$('next').disabled=cur===segs.length-1;
   $('ov').style.width=((cur+1)/segs.length*100)+'%';
   sofar();
   draw();
@@ -369,7 +398,7 @@ function play(i,fresh){
   const loop=()=>{
     if(vid.currentTime>=stopAt||vid.ended){
       vid.pause();left--;draw();
-      if(left>0){gapT=setTimeout(()=>play(cur,false),1000)}else{playing=false;$('again').classList.remove('on')}
+      if(left>0){gapT=setTimeout(()=>play(cur,false),1000)}else{playing=false;$('again').classList.remove('on');if(afterPlay){const f=afterPlay;afterPlay=null;f()}}
       return;
     }
     if(vid.paused&&!vid.seeking&&vid.readyState>2){playing=false;$('again').classList.remove('on');return}
@@ -377,7 +406,7 @@ function play(i,fresh){
   };
   raf=requestAnimationFrame(loop);
 }
-function stop(){clearTimeout(gapT);cancelAnimationFrame(raf);try{vid.pause()}catch(e){}playing=false;$('again').classList.remove('on')}
+function stop(){clearTimeout(gapT);cancelAnimationFrame(raf);if(afterPlay){const f=afterPlay;afterPlay=null;f()}try{vid.pause()}catch(e){}playing=false;$('again').classList.remove('on')}
 
 fileIn.onchange=e=>load(e.target.files[0]);
 $('newf').onclick=()=>{stop();$('file').value='';$('app').classList.add('hide');$('handin').classList.add('hide');$('start').classList.remove('hide');listSaved()};
@@ -421,6 +450,82 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowRight')play(cur+1,true);
   if(e.key==='ArrowLeft')play(cur-1,true);
 });
+
+
+/* ---------- Speak mode (shadowing) ---------- */
+const recs={};let mediaStream=null,recr=null,autoOn=false,myAudio=null,recT=0;
+function setMode(m){mode=m;$('mWrite').setAttribute('aria-pressed',m==='write');$('mSpeak').setAttribute('aria-pressed',m==='speak');
+  $('writebox').classList.toggle('hide',m!=='write');$('speakbox').classList.toggle('hide',m!=='speak');if(m!=='speak')autoStop();spShow()}
+$('mWrite').onclick=()=>setMode('write');$('mSpeak').onclick=()=>setMode('speak');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR)$('srwrap').classList.remove('hide');
+try{$('hidew').checked=localStorage.getItem('dh:hidew')==='1';$('srchk').checked=localStorage.getItem('dh:sr')==='1'}catch(e){}
+$('hidew').onchange=()=>{try{localStorage.setItem('dh:hidew',$('hidew').checked?'1':'0')}catch(e){}spShow()};
+$('srchk').onchange=()=>{try{localStorage.setItem('dh:sr',$('srchk').checked?'1':'0')}catch(e){}};
+function spShow(){
+  if(!segs.length)return;
+  const t=(typed[cur]||'').trim();
+  $('script').textContent=t||'(You have not written this sentence yet. Listen and copy the sound.)';
+  $('script').classList.toggle('blur',$('hidew').checked&&!!t);
+  $('compare').disabled=!recs[cur];
+  if(!autoOn)$('heard').innerHTML='';
+  const n=Object.keys(spoken).length;$('spcount').textContent=n+' of '+segs.length+' sentences';
+}
+$('script').onclick=()=>$('script').classList.remove('blur');
+async function mic(){
+  if(mediaStream)return mediaStream;
+  if(!navigator.mediaDevices||!window.MediaRecorder)throw new Error('norec');
+  mediaStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  return mediaStream;
+}
+function playOnce(i){return new Promise(res=>{afterPlay=res;play(i,true);left=1})}
+let waitRes=null;function wait(ms){return new Promise(r=>{waitRes=r;recT=setTimeout(()=>{waitRes=null;r()},ms)})}
+let srObj=null,srText='';
+function srStart(){srText='';if(!SR||!$('srchk').checked)return;try{srObj=new SR();srObj.lang='en-US';srObj.interimResults=false;srObj.continuous=true;
+  srObj.onresult=e=>{srText=[...e.results].map(r=>r[0].transcript).join(' ')};srObj.onerror=()=>{};srObj.start()}catch(e){srObj=null}}
+function srStop(){return new Promise(res=>{if(!srObj)return res();const o=srObj;srObj=null;let done=false;const fin=()=>{if(!done){done=true;res()}};o.onend=fin;try{o.stop()}catch(e){fin()}setTimeout(fin,1500)})}
+function showHeard(){
+  if(!$('srchk').checked||!SR)return;
+  const A=words(typed[cur]||''),B=words(srText);
+  if(!B.length){$('heard').innerHTML='<span class="hint">The speech check heard nothing. Speak a little louder or closer.</span>';return}
+  if(!A.length){$('heard').innerHTML='It heard: '+esc(srText);return}
+  const got=new Set(B);let ok=0;const h=A.map(w=>{const m=got.has(w);if(m)ok++;return `<span class="${m?'m':'x'}">${esc(w)}</span>`});
+  $('heard').innerHTML=`<b>${Math.round(ok/A.length*100)}%</b> of your words came through clearly: ${h.join(' ')}<br><span class="hint">Underlined words were not heard. Listen to them again and say them more clearly.</span>`;
+}
+async function record(i,ms,whilePlaying){
+  const st=await mic();const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  const chunks=[];recr=new MediaRecorder(st,mt?{mimeType:mt}:undefined);recr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const stopped=new Promise(r=>recr.onstop=r);recr.start();srStart();
+  $('spstat').textContent='🔴 Recording… say it now';[$('sayafter'),$('along')].forEach(b=>b.classList.add('live'));
+  if(whilePlaying)await playOnce(i);
+  await wait(ms);
+  if(recr&&recr.state!=='inactive')recr.stop();await stopped;await srStop();recr=null;
+  [$('sayafter'),$('along')].forEach(b=>b.classList.remove('live'));
+  recs[i]=new Blob(chunks,{type:chunks[0]?chunks[0].type:'audio/webm'});spoken[i]=1;save();
+  $('spstat').textContent='Saved. Press Compare to hear CNN and then you.';spShow();showHeard();
+}
+function playMine(i){return new Promise(res=>{if(!recs[i])return res();if(myAudio){myAudio.pause();URL.revokeObjectURL(myAudio.src)}
+  myAudio=new Audio(URL.createObjectURL(recs[i]));myAudio.onended=res;myAudio.onerror=res;myAudio.play().catch(res)})}
+const segMs=i=>(segs[i].e-segs[i].s)/rate*1000;
+let busy=false;
+async function guard(fn){if(busy)return;busy=true;try{await fn()}catch(e){$('spstat').textContent=e&&e.message==='norec'?'This browser cannot record. Try Chrome or Safari.':'The microphone is blocked. Allow the microphone for this page and try again.';autoStop()}finally{busy=false}}
+$('sayafter').onclick=()=>guard(async()=>{stop();$('spstat').textContent='Listen…';await playOnce(cur);await record(cur,Math.max(2000,segMs(cur)*1.5),false)});
+$('along').onclick=()=>guard(async()=>{stop();await mic();$('spstat').textContent='Get ready…';await wait(600);await record(cur,400,true)});
+$('compare').onclick=()=>guard(async()=>{stop();$('spstat').textContent='CNN…';await playOnce(cur);await wait(300);$('spstat').textContent='You…';await playMine(cur);$('spstat').textContent=''});
+function autoStop(){autoOn=false;clearTimeout(recT);if(waitRes){const r=waitRes;waitRes=null;r()}$('auto').innerHTML='⏵ Auto practice<span>every sentence, hands-free</span>';$('auto').classList.remove('live')}
+$('auto').onclick=async()=>{
+  if(autoOn){autoStop();if(recr&&recr.state!=='inactive')recr.stop();stop();return}
+  if(busy)return;autoOn=true;$('auto').innerHTML='■ Stop<span>auto practice</span>';$('auto').classList.add('live');
+  await guard(async()=>{
+    while(autoOn&&cur<segs.length){
+      $('spstat').textContent='Listen…';await playOnce(cur);if(!autoOn)break;
+      await record(cur,Math.max(2000,segMs(cur)*1.5),false);if(!autoOn)break;
+      $('spstat').textContent='You…';await playMine(cur);if(!autoOn)break;
+      await wait(500);if(cur>=segs.length-1)break;cur++;show();save();
+    }
+  });
+  autoStop();
+};
 
 const words=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/\(.*?\)|\[.*?\]/g,' ').match(/[a-z0-9]+(?:'[a-z]+)?/g)||[];
 const mine=()=>segs.map((_,i)=>(typed[i]||'').trim()).filter(Boolean).join(' ');
@@ -515,7 +620,7 @@ async function startEp(u){
   const pw=$('pickwrap');pw.classList.add('alt');
   pw.innerHTML='<details><summary>Have a video or MP3 file instead? Open it</summary>'+pw.innerHTML.replace(/<h2[^>]*>.*?<\/h2>/,'')+'</details>';
   $('file').onchange=ev=>load(ev.target.files[0]);
-  $('h3').innerHTML='<span>2</span>Listen and write';
+  $('h3').innerHTML='<span>2</span>Listen, write, speak';
   listSaved();
 })();
 function keyFor(name){
